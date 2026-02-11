@@ -1,0 +1,20 @@
+# Gitee仓库同步配置文件
+
+# 仓库配置
+repository:
+  # 是否创建私有仓库
+  private: true
+  
+  # 是否自动初始化（创建README.md）
+  auto_init: false
+  
+  # 默认仓库描述
+  default_description: "自动同步的仓库"
+
+# Git配置
+git:
+  # 自动提交的消息
+  commit_message: "backup:备份代码"
+  
+  # 远程仓库名称
+  remote_name: "origin"

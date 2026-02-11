@@ -1,0 +1,8 @@
+# 目录列表示例
+# 每行一个目录路径
+# 以 # 开头的行为注释
+
+# 示例:
+# E:\projects\project1
+# E:\projects\project2
+# E:\work\important_repo

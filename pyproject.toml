@@ -1,0 +1,22 @@
+[project]
+name = "repo-sync"
+version = "1.0.0"
+description = "自动同步本地Git仓库到Gitee"
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "requests>=2.31.0",
+    "pyyaml>=6.0.1",
+    "python-dotenv>=1.0.0",
+    "rich>=13.7.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.uv]
+dev-dependencies = []
+
+[project.scripts]
+sync-to-gitee = "sync_to_gitee:main"
