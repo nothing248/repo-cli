@@ -25,16 +25,18 @@ class GiteeAPIClient:
     
     BASE_URL = "https://gitee.com/api/v5"
     
-    def __init__(self, access_token: str, username: str):
+    def __init__(self, access_token: str, username: str, organization: Optional[str] = None):
         """
         初始化Gitee API客户端
         
         Args:
             access_token: Gitee个人访问令牌
             username: Gitee用户名
+            organization: Gitee组织名称（可选，如果要创建组织仓库）
         """
         self.access_token = access_token
         self.username = username
+        self.organization = organization
         self.session = requests.Session()
         self.session.headers.update({
             'Content-Type': 'application/json',
@@ -117,7 +119,9 @@ class GiteeAPIClient:
         Returns:
             (是否存在, 仓库SSH URL, 错误信息)
         """
-        endpoint = f"repos/{self.username}/{repo_name}"
+        # 使用组织或个人账户
+        owner = self.organization if self.organization else self.username
+        endpoint = f"repos/{owner}/{repo_name}"
         success, data, error = self._make_request('GET', endpoint)
         
         if success and data:
@@ -137,7 +141,7 @@ class GiteeAPIClient:
         auto_init: bool = False
     ) -> Tuple[bool, Optional[str], Optional[str]]:
         """
-        创建新仓库
+        创建新仓库（个人或组织）
         
         Args:
             repo_name: 仓库名称
@@ -148,7 +152,11 @@ class GiteeAPIClient:
         Returns:
             (是否成功, 仓库SSH URL, 错误信息)
         """
-        endpoint = "user/repos"
+        # 根据是否有组织选择不同的API端点
+        if self.organization:
+            endpoint = f"orgs/{self.organization}/repos"
+        else:
+            endpoint = "user/repos"
         
         payload = {
             "name": repo_name,

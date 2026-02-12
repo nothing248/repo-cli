@@ -90,7 +90,7 @@ def get_remote_url(repo_path: Path, remote_name: str = 'origin') -> Optional[str
     return None
 
 
-def has_gitee_remote(repo_path: Path) -> Tuple[bool, Optional[str]]:
+def has_gitee_remote(repo_path: Path) -> Tuple[bool, Optional[str], Optional[str]]:
     """
     检查是否已配置Gitee远程仓库
     
@@ -98,21 +98,23 @@ def has_gitee_remote(repo_path: Path) -> Tuple[bool, Optional[str]]:
         repo_path: 仓库路径
         
     Returns:
-        (是否已配置, 远程URL)
+        (是否已配置, 远程URL, 远程名称)
     """
     success, stdout, _ = run_git_command(repo_path, ['remote', '-v'])
     
     if not success:
-        return False, None
+        return False, None, None
     
     for line in stdout.split('\n'):
         if 'gitee.com' in line and '(push)' in line:
-            # 提取URL
+            # 提取远程名称和URL
             parts = line.split()
             if len(parts) >= 2:
-                return True, parts[1]
+                remote_name = parts[0]
+                remote_url = parts[1]
+                return True, remote_url, remote_name
     
-    return False, None
+    return False, None, None
 
 
 def add_remote(repo_path: Path, remote_url: str, remote_name: str = 'origin') -> Tuple[bool, str]:

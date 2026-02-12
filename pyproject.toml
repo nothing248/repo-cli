@@ -10,13 +10,3 @@ dependencies = [
     "python-dotenv>=1.0.0",
     "rich>=13.7.0",
 ]
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[tool.uv]
-dev-dependencies = []
-
-[project.scripts]
-sync-to-gitee = "sync_to_gitee:main"

@@ -73,7 +73,14 @@ copy .env.example .env
 ```env
 GITEE_ACCESS_TOKEN=你的gitee访问令牌
 GITEE_USERNAME=你的gitee用户名
+GITEE_ORGANIZATION=        # 可选：组织名称（留空则创建个人仓库）
 ```
+
+> [!NOTE]
+> **组织仓库支持**：
+> - 如果设置了 `GITEE_ORGANIZATION`，新仓库将创建在该组织下
+> - 留空则创建在个人账户下
+> - 已存在的仓库（无论在组织还是个人账户）都会正常同步
 
 ### 5. （可选）配置同步选项
 
@@ -83,11 +90,20 @@ GITEE_USERNAME=你的gitee用户名
 repository:
   private: true  # 创建私有仓库
   default_description: "自动同步的仓库"
+  name_suffix: ""  # 仓库名称后缀（如 "-backend", "-web"）
 
 git:
   commit_message: "backup:备份代码"  # 自动提交消息
   remote_name: "origin"  # 远程仓库名称
 ```
+
+> [!TIP]
+> **仓库名称后缀**: 使用 `name_suffix` 可以为所有仓库添加统一后缀。例如：
+> - 设置 `name_suffix: "-backend"` 会将目录 `my_project` 创建为 `my_project-backend`
+> - 设置 `name_suffix: "-web"` 会将目录 `admin_panel` 创建为 `admin_panel-web`
+> - 留空则使用原始目录名称
+
+
 
 ## 📖 使用方法
 
@@ -256,6 +272,31 @@ repository:
 ### 分支名称
 
 脚本会自动检测当前分支并推送。如果本地使用 `main` 分支而不是 `master`，不需要额外配置。
+
+### 组织仓库配置
+
+支持在Gitee组织下创建仓库：
+
+**创建组织仓库**：
+
+```env
+# .env 文件
+GITEE_ORGANIZATION=your_organization_name
+```
+
+**创建个人仓库**：
+
+```env
+# .env 文件
+GITEE_ORGANIZATION=
+# 或者完全不设置这个变量
+```
+
+**注意事项**：
+
+- 确保你有该组织的仓库创建权限
+- 已存在的仓库无论在组织还是个人账户下都能正常同步
+- 新创建的仓库会根据 `GITEE_ORGANIZATION` 设置决定归属
 
 ## 🐛 故障排除
 

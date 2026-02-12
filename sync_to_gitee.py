@@ -86,17 +86,23 @@ def load_config(config_path: Optional[Path] = None) -> dict:
     return default_config
 
 
-def get_repo_name_from_path(repo_path: Path) -> str:
+def get_repo_name_from_path(repo_path: Path, config: dict) -> str:
     """
     从路径获取仓库名称
     
     Args:
         repo_path: 仓库路径
+        config: 配置字典
         
     Returns:
-        仓库名称
+        仓库名称（可能包含后缀）
     """
-    return repo_path.name
+    base_name = repo_path.name
+    name_suffix = config.get('repository', {}).get('name_suffix', '')
+    
+    if name_suffix:
+        return f"{base_name}{name_suffix}"
+    return base_name
 
 
 def sync_repository(
@@ -118,7 +124,7 @@ def sync_repository(
         同步结果
     """
     result = SyncResult(repo_path)
-    repo_name = get_repo_name_from_path(repo_path)
+    repo_name = get_repo_name_from_path(repo_path, config)
     
     console.print(f"\n[bold cyan]处理仓库: {repo_name}[/bold cyan]")
     console.print(f"路径: {repo_path}")
@@ -148,10 +154,17 @@ def sync_repository(
         console.print(f"[dim]  当前分支: {current_branch}[/dim]")
     
     # 步骤2: 检查是否已关联Gitee远程仓库
-    has_remote, remote_url = has_gitee_remote(repo_path)
+    has_remote, remote_url, existing_remote_name = has_gitee_remote(repo_path)
+    
+    # 确定使用的远程名称：优先使用已存在的远程名称，否则使用配置文件中的名称
+    if has_remote and existing_remote_name:
+        remote_name = existing_remote_name
+    else:
+        remote_name = config['git'].get('remote_name', 'origin')
     
     if has_remote:
         console.print(f"[green]✓ 已关联Gitee远程仓库[/green]")
+        console.print(f"[dim]  远程名称: {remote_name}[/dim]")
         console.print(f"[dim]  远程URL: {remote_url}[/dim]")
         result.steps_completed.append("已有Gitee远程")
         result.gitee_url = remote_url
@@ -207,7 +220,6 @@ def sync_repository(
         if dry_run:
             console.print("[dim]  [DRY RUN] 跳过添加远程[/dim]")
         else:
-            remote_name = config['git'].get('remote_name', 'origin')
             success, error = add_remote(repo_path, gitee_ssh_url, remote_name)
             
             if not success:
@@ -246,7 +258,6 @@ def sync_repository(
     if dry_run:
         console.print("[dim]  [DRY RUN] 跳过推送[/dim]")
     else:
-        remote_name = config['git'].get('remote_name', 'origin')
         success, error = push_to_remote(
             repo_path,
             remote_name=remote_name,
@@ -401,12 +412,14 @@ def main():
     # 获取Gitee凭证
     access_token = os.getenv('GITEE_ACCESS_TOKEN')
     username = os.getenv('GITEE_USERNAME')
+    organization = os.getenv('GITEE_ORGANIZATION')  # 可选：组织名称
     
     if not access_token or not username:
         console.print("[red]错误: 未设置Gitee凭证[/red]")
         console.print("请在.env文件中设置:")
         console.print("  GITEE_ACCESS_TOKEN=你的访问令牌")
         console.print("  GITEE_USERNAME=你的用户名")
+        console.print("  GITEE_ORGANIZATION=组织名称（可选，创建组织仓库时需要）")
         return 1
     
     # 加载配置
@@ -432,16 +445,23 @@ def main():
         return 1
     
     # 打印配置信息
-    console.print(Panel.fit(
+    info_text = (
         f"[bold]Gitee仓库同步工具[/bold]\n\n"
         f"用户名: {username}\n"
+    )
+    
+    if organization:
+        info_text += f"组织: {organization}\n"
+    
+    info_text += (
         f"仓库数量: {len(directories)}\n"
-        f"模式: {'[yellow]空运行[/yellow]' if args.dry_run else '[green]正常[/green]'}",
-        border_style="cyan"
-    ))
+        f"模式: {'[yellow]空运行[/yellow]' if args.dry_run else '[green]正常[/green]'}"
+    )
+    
+    console.print(Panel.fit(info_text, border_style="cyan"))
     
     # 创建Gitee客户端
-    gitee_client = GiteeAPIClient(access_token, username)
+    gitee_client = GiteeAPIClient(access_token, username, organization)
     
     # 验证token
     console.print("\n[cyan]验证Gitee访问令牌...[/cyan]")

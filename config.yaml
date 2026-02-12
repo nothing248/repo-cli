@@ -10,6 +10,11 @@ repository:
   
   # 默认仓库描述
   default_description: "自动同步的仓库"
+  
+  # 仓库名称后缀（可选）
+  # 例如：设置为 "-backend" 会将目录 "my_project" 创建为 "my_project-backend"
+  # 留空则使用原始目录名称
+  name_suffix: "-web"
 
 # Git配置
 git:
@@ -17,4 +22,4 @@ git:
   commit_message: "backup:备份代码"
   
   # 远程仓库名称
-  remote_name: "origin"
+  remote_name: "self"

@@ -32,8 +32,9 @@ DEFAULT_EXCLUDE_DIRS = {
     'build',
     'dist',
     '.egg-info',
-    '03测试SpeechToText',
-    '202403国航报表自动化需求'
+    'bootstrap-5.0.2',
+    'blogs',
+    'ruoyi-ui'
 }
 
 
