@@ -7,6 +7,7 @@
 - 🚀 **批量同步**: 支持一次性同步多个本地仓库
 - 🔄 **智能检测**: 自动检测本地仓库是否已关联Gitee
 - 📦 **自动创建**: 如果Gitee仓库不存在，自动通过API创建
+- 🗑️ **关联解除**: 支持一键移除本地仓库的Gitee远程关联，便于重新配置
 - 💾 **自动提交**: 检测未提交的变更并自动提交
 - 🔐 **安全认证**: 使用Gitee Personal Access Token进行安全认证
 - 🎨 **美观输出**: 使用Rich库提供彩色、格式化的终端输出
@@ -145,6 +146,22 @@ uv run python init_git_repos.py E:\projects
 # 步骤3: 批量同步到Gitee
 uv run python sync_to_gitee.py --from-file directories.txt
 ```
+
+### 方式4: 批量移除Gitee关联
+
+在某些情况下（如远程仓库URL变化、或是同步失败需要重置），您可以使用新增的 `remove_gitee_remote.py` 脚本：
+
+```powershell
+# 1. 安全预览哪些仓库将被解除关联（不会实际修改）
+uv run python remove_gitee_remote.py --from-file directories.txt --dry-run
+
+# 2. 实际执行批量解除
+uv run python remove_gitee_remote.py --from-file directories.txt
+
+# 3. 指定单个目录解除
+uv run python remove_gitee_remote.py E:\projects\repo1
+```
+
 
 ### 空运行模式（推荐首次使用）
 
@@ -341,6 +358,7 @@ GITEE_ORGANIZATION=
 ```
 repo_sync/
 ├── sync_to_gitee.py      # 主同步脚本
+├── remove_gitee_remote.py# 移除Gitee远程关联脚本
 ├── gitee_api.py          # Gitee API客户端封装
 ├── git_operations.py     # Git操作辅助函数
 ├── init_git_repos.py     # Git仓库初始化脚本

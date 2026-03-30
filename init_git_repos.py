@@ -34,7 +34,8 @@ DEFAULT_EXCLUDE_DIRS = {
     '.egg-info',
     'bootstrap-5.0.2',
     'blogs',
-    'ruoyi-ui'
+    'ruoyi-ui',
+    ''
 }
 
 

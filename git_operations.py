@@ -151,6 +151,30 @@ def add_remote(repo_path: Path, remote_url: str, remote_name: str = 'origin') ->
         return success, stderr
 
 
+def remove_remote(repo_path: Path, remote_name: str) -> Tuple[bool, str]:
+    """
+    移除远程仓库
+    
+    Args:
+        repo_path: 仓库路径
+        remote_name: 远程名称
+        
+    Returns:
+        (是否成功, 错误信息)
+    """
+    # 检查远程是否存在
+    existing_url = get_remote_url(repo_path, remote_name)
+    
+    if not existing_url:
+        return True, ""
+    
+    success, _, stderr = run_git_command(
+        repo_path,
+        ['remote', 'remove', remote_name]
+    )
+    return success, stderr
+
+
 def has_uncommitted_changes(repo_path: Path) -> Tuple[bool, List[str]]:
     """
     检查是否有未提交的变更
