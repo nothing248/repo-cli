@@ -1,397 +1,269 @@
-# Gitee仓库同步工具
+# 🔄 repo-cli - 批量本地与远程 Git 仓库管理工具箱
 
-自动将本地Git仓库同步到Gitee的Python工具。支持批量处理、自动创建仓库、智能提交未保存的变更。
+`repo-cli` 是一个基于 **Typer + Rich** 重新优化与设计的规范命令行工具。它支持本地 Git 仓库批量维护（递归初始化、清除远程关联），以及 Gitee 等平台远程仓库的自动备份同步、批量跨空间镜像迁移与物理高危删除。
 
-## ✨ 功能特性
+---
 
-- 🚀 **批量同步**: 支持一次性同步多个本地仓库
-- 🔄 **智能检测**: 自动检测本地仓库是否已关联Gitee
-- 📦 **自动创建**: 如果Gitee仓库不存在，自动通过API创建
-- 🗑️ **关联解除**: 支持一键移除本地仓库的Gitee远程关联，便于重新配置
-- 💾 **自动提交**: 检测未提交的变更并自动提交
-- 🔐 **安全认证**: 使用Gitee Personal Access Token进行安全认证
-- 🎨 **美观输出**: 使用Rich库提供彩色、格式化的终端输出
-- 🧪 **空运行模式**: 支持dry-run模式，安全测试而不实际执行操作
-- ⚙️ **灵活配置**: 通过YAML文件和环境变量灵活配置
+## ✨ 功能特点
 
-## 📋 前置要求
+* 📂 **顶级本地维护工具**：
+  * **批量初始化 (`init`)**：递归扫描指定目录，对非 Git 仓库的目录一键执行 `git init`（自动避开已有 Git 仓库的父目录及子孙目录，支持指定排除项）。
+  * **远程配置维护 (`remote rm`)**：批量清理本地一组 Git 仓库中的托管平台关联。
+* 🚀 **Gitee 平台工具组 (`gitee`)**：
+  * **批量同步 (`sync`)**：一键将本地多仓库同步至 Gitee，若远程仓库不存在将自动请求 API 进行创建并关联。
+  * **跨空间迁移 (`migrate`)**：镜像克隆源空间的所有仓库并镜像推送至目标空间，完整保留分支、Tags 和 Commit 提交历史，支持 `个人 ⇄ 组织` 双向混合迁移。
+  * **高危物理删除 (`delete`)**：安全锁机制保护下的批量仓库物理删除（支持包含/排除过滤，需二次手动核对空间名防呆）。
+* 🔒 **极致安全设计**：
+  * 命令行彻底剔除 `-t/--token` 等明文敏感参数，防止令牌在 shell 历史及系统进程列表 (`ps`) 中泄密。
+  * 采用交互式隐藏输入或 `--env-file` 环境文件绑定方式加载凭证。
+* ⚙️ **灵活的参数优先级覆盖**：
+  * 所有子命令配置项均可通过 CLI 选项实时覆盖。参数优先级完全遵循：**`CLI 命令行参数` > `YAML 配置文件` > `系统/Env 环境变量` > `内置默认值`**。
+* 🧪 **原生空运行支持 (`--dry-run`)**：
+  * 所有修改或写操作命令均支持 `--dry-run` 模式。空运行下将打印完整步骤并对敏感凭证 URL 自动进行掩码脱敏处理 (`******`)。
 
-### 环境要求
-
-- **Python**: 3.8 或更高版本
-- **Git**: 已安装并配置
-- **UV**: Python包管理器（推荐）
-- **Gitee账户**: 需要有效的Gitee账户和Personal Access Token
-
-### 获取Gitee Personal Access Token
-
-1. 登录Gitee账户
-2. 访问 https://gitee.com/profile/personal_access_tokens
-3. 点击"生成新令牌"
-4. 设置令牌描述，选择权限：
-   - ✅ **projects** (必需 - 用于创建和管理仓库)
-5. 生成并保存令牌（只显示一次，请妥善保管）
+---
 
 ## 🚀 快速开始
 
-### 1. 安装UV（如果未安装）
+### 1. 安装项目
 
-```powershell
-# Windows PowerShell
-powershell -c "irm https://astral.sh/uv/install.ps1 | iex"
+确保本地已安装 `uv` 包装管理器：
+
+```bash
+# 克隆仓库
+git clone <your-repo-url>/repo-cli.git
+cd repo-cli
+
+# 创建虚拟环境
+uv venv
+source .venv/bin/activate
+
+# 可编辑模式安装
+uv pip install -e .
 ```
 
-### 2. 克隆或下载本项目
+### 2. 配置环境变量与参数
 
-```powershell
-cd e:\projects\self\repo_sync
+复制 `.env.example` 模版并配置您的私密令牌：
+
+```bash
+cp .env.example .env
 ```
 
-### 3. 安装依赖
-
-使用UV安装项目依赖：
-
-```powershell
-uv sync
-```
-
-或使用pip：
-
-```powershell
-pip install -r requirements.txt
-```
-
-### 4. 配置环境变量
-
-复制环境变量模板并填入您的信息：
-
-```powershell
-copy .env.example .env
-```
-
-编辑 `.env` 文件：
-
+在 `.env` 中填入凭证信息（仅建议存放敏感机密，如个人令牌）：
 ```env
-GITEE_ACCESS_TOKEN=你的gitee访问令牌
-GITEE_USERNAME=你的gitee用户名
-GITEE_ORGANIZATION=        # 可选：组织名称（留空则创建个人仓库）
+GITEE_ACCESS_TOKEN=gitee_pat_xxxxxx
 ```
 
-> [!NOTE]
-> **组织仓库支持**：
-> - 如果设置了 `GITEE_ORGANIZATION`，新仓库将创建在该组织下
-> - 留空则创建在个人账户下
-> - 已存在的仓库（无论在组织还是个人账户）都会正常同步
-
-### 5. （可选）配置同步选项
-
-编辑 `config.yaml` 文件以自定义同步行为：
-
+在 `config.yaml` 中配置各子命令的默认行为（非机密信息建议存放于此）：
 ```yaml
-repository:
-  private: true  # 创建私有仓库
-  default_description: "自动同步的仓库"
-  name_suffix: ""  # 仓库名称后缀（如 "-backend", "-web"）
+# 备份同步默认参数 (gitee sync)
+sync:
+  username: "your_username"
+  organization: "" # 留空默认同步到个人空间，有值则优先同步到组织
+  auto_create_repo: true
+  repo_description: "由 repo-cli 自动同步备份的仓库"
+  name_suffix: ""
+  commit_message: "backup: 自动备份代码"
+  local_remote_name: "origin"
+  private: true
 
-git:
-  commit_message: "backup:备份代码"  # 自动提交消息
-  remote_name: "origin"  # 远程仓库名称
+# 镜像迁移默认参数 (gitee migrate)
+migrate:
+  source: "source_org_path"
+  source_type: "org" # org (组织) 或 user (用户)
+  target: "target_org_path"
+  target_type: "org"
+  skip_existing: true
+
+# 物理删除默认参数 (gitee delete)
+delete:
+  owner: "target_owner_path"
+  owner_type: "org"
+  force: false
+
+# 本地扫描初始化排除目录 (init)
+init:
+  exclude:
+    - ".venv"
+    - "node_modules"
+    - "__pycache__"
 ```
 
-> [!TIP]
-> **仓库名称后缀**: 使用 `name_suffix` 可以为所有仓库添加统一后缀。例如：
-> - 设置 `name_suffix: "-backend"` 会将目录 `my_project` 创建为 `my_project-backend`
-> - 设置 `name_suffix: "-web"` 会将目录 `admin_panel` 创建为 `admin_panel-web`
-> - 留空则使用原始目录名称
+---
 
+## 📖 命令详解
 
+### 1. 本地维护命令 (顶级命令)
 
-## 📖 使用方法
+#### 📂 `repo-cli init` - 批量初始化 Git 仓库
 
-### 方式1: 同步指定目录
+递归扫描目标目录的子目录，对非 Git 仓库执行 `git init`：
 
-```powershell
-# 使用UV运行
-uv run python sync_to_gitee.py E:\projects\repo1 E:\projects\repo2
+```bash
+repo-cli init [OPTIONS] [DIRECTORY]
+```
+* `[DIRECTORY]`：要扫描的目标目录（不填默认当前工作目录）。
+* `-c, --config PATH`：指定使用的配置文件以读取排除目录（默认：`config.yaml`）。
+* `-e, --exclude TEXT`：手动添加排除的目录名称（支持传入多个）。
+* `--no-default-exclude`：不使用默认排除目录。
+* `--show-default-exclude`：显示默认排除目录列表并退出。
+* `--dry-run`：空运行模式，仅展示将要执行初始化的目录。
 
-# 或直接运行
-python sync_to_gitee.py E:\projects\repo1 E:\projects\repo2
+#### 🧹 `repo-cli remote rm` - 批量清理远程关联
+
+批量移除一组本地仓库中的托管平台远程关联配置：
+
+```bash
+repo-cli remote rm [OPTIONS] [DIRECTORIES]...
+```
+* `-f, --from-file PATH`：从文本文件读取目录路径列表（每行一个绝对路径）。
+* `--dry-run`：空运行模式，仅展示将要清理的本地仓库目录。
+
+---
+
+### 2. Gitee 平台工具组 (`gitee`)
+
+#### 🔄 `repo-cli gitee sync` - 批量同步备份至 Gitee
+
+一键同步本地多个代码仓至 Gitee，自带完整工作流判定（自动建库、添加 Remote 关联、自动 Commit、自动 Push）。
+
+```bash
+repo-cli gitee sync [OPTIONS] [DIRECTORIES]...
+```
+* `--config -c PATH`：项目配置文件路径（默认：`config.yaml`）。
+* `--env-file PATH`：环境变量 `.env` 路径（默认：`.env`）。
+* `--dry-run`：空运行模式。
+* `--username TEXT`：指定用户名（注：若指定了 organization，将优先在组织空间下同步）。
+* `--organization TEXT`：指定组织名（注：组织名优先级高于用户名，指定后将同步到组织空间而非个人空间）。
+* `--auto-create-repo/--no-auto-create-repo`：远程仓库不存在时是否自动创建。
+* `--repo-description TEXT`：自动建库时的描述信息。
+* `--name-suffix TEXT`：同步到远程时为仓库名附加的后缀。
+* `--commit-message TEXT`：自动提交未保存变更时的 Commit 备注。
+* `--local-remote-name TEXT`：关联的远程 Remote 名称（默认 `origin`）。
+* `--private/--public`：自动建库时的私有/公开属性。
+
+#### 🚚 `repo-cli gitee migrate` - 批量跨空间镜像迁移
+
+批量克隆源空间名下的所有代码仓库，并完整镜像推送（Mirror Push）至目标空间，保留所有提交分支、Tags 和历史。
+
+```bash
+repo-cli gitee migrate [OPTIONS]
+```
+* `--config -c PATH`：项目配置文件路径（默认：`config.yaml`）。
+* `--env-file PATH`：环境变量 `.env` 路径（默认：`.env`）。
+* `--dry-run`：空运行，模拟接口创建和 Git 镜像操作（地址自动脱敏）。
+* `-s, --source TEXT`：源空间名。
+* `--source-type TEXT`：源空间所有者类型 (`org` 组织 或 `user` 用户)。
+* `-d, --target TEXT`：目标空间名。
+* `--target-type TEXT`：目标空间所有者类型 (`org` 组织 或 `user` 用户)。
+* `-i, --include TEXT`：指定只迁移的仓库 path 列表，逗号分隔。
+* `-e, --exclude TEXT`：指定排除迁移的仓库 path 列表，逗号分隔。
+* `--skip-existing/--no-skip-existing`：目标库同名存在时，是否跳过代码同步。
+
+#### ⚠️ `repo-cli gitee delete` - 批量物理删除仓库 (高危)
+
+批量删除指定所有者名下过滤出的仓库。**该操作为物理删除且完全不可逆，请极其谨慎地使用**。
+
+```bash
+repo-cli gitee delete [OPTIONS]
+```
+* `--config -c PATH`：项目配置文件路径（默认：`config.yaml`）。
+* `--env-file PATH`：环境变量 `.env` 路径（默认：`.env`）。
+* `--dry-run`：空运行，仅模拟删除结果汇报而不实际发起 API 物理删除请求。
+* `-o, --owner TEXT` / `--org TEXT`：待删除的空间标识。
+* `--owner-type TEXT`：空间所有者类型 (`org` 组织 或 `user` 用户)。
+* `-i, --include TEXT`：指定只删除的仓库 path，逗号分隔。
+* `-e, --exclude TEXT`：指定排除删除的仓库 path，逗号分隔。
+* `-f, --force / --no-force`：强制删除。如果为 `--no-force`，必须在控制台中手动核对并输入空间名作为“密码锁”才能执行；指定 `--force` 将直接跳过安全锁。
+
+#### ⚙️ `repo-cli config show` - 查看当前生效配置
+
+渲染显示当前配置文件和默认值合并后的生效配置表格：
+
+```bash
+repo-cli config show [-c, --config CONFIG_FILE_PATH]
 ```
 
-### 方式2: 从文件读取目录列表
+---
 
-1. 编辑 `directories.txt` 文件，每行一个目录路径：
-
-```text
-E:\projects\repo1
-E:\projects\repo2
-E:\work\important_repo
-```
-
-2. 运行同步：
-
-```powershell
-uv run python sync_to_gitee.py --from-file directories.txt
-```
-
-### 方式3: 结合 init_git_repos.py 批量初始化并同步
-
-```powershell
-# 步骤1: 初始化所有子目录的Git仓库
-uv run python init_git_repos.py E:\projects
-
-# 步骤2: 将输出的仓库路径保存到文件
-# （手动复制或使用脚本）
-
-# 步骤3: 批量同步到Gitee
-uv run python sync_to_gitee.py --from-file directories.txt
-```
-
-### 方式4: 批量移除Gitee关联
-
-在某些情况下（如远程仓库URL变化、或是同步失败需要重置），您可以使用新增的 `remove_gitee_remote.py` 脚本：
-
-```powershell
-# 1. 安全预览哪些仓库将被解除关联（不会实际修改）
-uv run python remove_gitee_remote.py --from-file directories.txt --dry-run
-
-# 2. 实际执行批量解除
-uv run python remove_gitee_remote.py --from-file directories.txt
-
-# 3. 指定单个目录解除
-uv run python remove_gitee_remote.py E:\projects\repo1
-```
-
-
-### 空运行模式（推荐首次使用）
-
-在首次使用时，建议先使用空运行模式测试：
-
-```powershell
-uv run python sync_to_gitee.py --dry-run E:\projects\repo1
-```
-
-这会显示将要执行的操作，但不会实际修改仓库或调用API。
-
-## 🔄 工作流程
-
-脚本会按以下步骤处理每个仓库：
-
-```mermaid
-graph TD
-    A[开始] --> B{是Git仓库?}
-    B -->|否| C[跳过 - 不是Git仓库]
-    B -->|是| D{有提交记录?}
-    D -->|否| E[跳过 - 无提交]
-    D -->|是| F{已关联Gitee?}
-    F -->|是| K[使用现有远程]
-    F -->|否| G{Gitee仓库存在?}
-    G -->|是| H[获取仓库URL]
-    G -->|否| I[创建Gitee仓库]
-    H --> J[关联远程仓库]
-    I --> J
-    J --> K
-    K --> L{有未提交变更?}
-    L -->|是| M[自动提交变更]
-    L -->|否| N[推送到Gitee]
-    M --> N
-    N --> O[完成]
-    C --> P[结束]
-    E --> P
-    O --> P
-```
-
-## 📝 命令行参数
+## 🏗️ 项目架构
 
 ```
-usage: sync_to_gitee.py [-h] [-f FILE] [-c FILE] [--dry-run] [--env-file FILE]
-                        [directories ...]
-
-positional arguments:
-  directories           要同步的仓库目录路径
-
-optional arguments:
-  -h, --help            显示帮助信息
-  -f FILE, --from-file FILE
-                        从文件读取目录列表（每行一个路径）
-  -c FILE, --config FILE
-                        配置文件路径 (默认: config.yaml)
-  --dry-run             空运行模式，不实际执行操作
-  --env-file FILE       环境变量文件路径 (默认: .env)
+repo-cli/
+├── src/repo_cli/
+│   ├── __init__.py          # 包版本声明
+│   ├── utils.py             # 通用文件与路径查找过滤工具
+│   ├── cli/
+│   │   ├── app.py           # Typer 主入口及命令树注册
+│   │   ├── init_cmd.py      # 本地 init 初始化命令
+│   │   ├── remote_cmd.py    # 本地 remote 维护命令
+│   │   ├── sync_cmd.py      # 平台 sync 同步备份命令
+│   │   ├── migrate_cmd.py   # 平台 migrate 仓库迁移命令
+│   │   └── delete_cmd.py    # 平台 delete 批量物理删除命令
+│   └── core/
+│       ├── platform.py      # 平台 Client 接口定义与工厂
+│       ├── gitee.py         # GiteeAPIClient 具体实现 (重试、去重、204处理)
+│       ├── git.py           # Git 本地命令行交互接口
+│       └── config.py        # 配置文件读取与深度深合并策略
+├── config.yaml              # 默认参数配置文件
+├── .env.example             # 凭证环境变量文件模版
+├── pyproject.toml           # Hatch/Hatchling 构建声明
+└── README.md
 ```
-
-## 🎯 使用场景
-
-### 场景1: 备份所有项目到Gitee
-
-```powershell
-# 1. 使用 init_git_repos.py 确保所有项目都是Git仓库
-uv run python init_git_repos.py E:\projects
-
-# 2. 创建目录列表文件
-# 将 init_git_repos.py 的输出保存到 directories.txt
-
-# 3. 批量同步
-uv run python sync_to_gitee.py --from-file directories.txt
-```
-
-### 场景2: 定期同步特定项目
-
-```powershell
-# 创建专用的目录列表
-echo E:\work\project1 > work_repos.txt
-echo E:\work\project2 >> work_repos.txt
-
-# 定期运行同步
-uv run python sync_to_gitee.py --from-file work_repos.txt
-```
-
-### 场景3: 迁移单个仓库
-
-```powershell
-# 直接指定单个仓库
-uv run python sync_to_gitee.py E:\projects\my_important_project
-```
-
-## ⚠️ 注意事项
-
-### API速率限制
-
-Gitee API有速率限制：
-- **未认证请求**: 60次/小时
-- **认证请求**: 5000次/小时
-
-本工具使用认证请求，通常不会触及限制。如果遇到速率限制，脚本会自动重试。
-
-### SSH密钥配置
-
-确保您已配置SSH密钥：
-
-```powershell
-# 生成SSH密钥（如果没有）
-ssh-keygen -t ed25519 -C "your_email@example.com"
-
-# 查看公钥
-type ~\.ssh\id_ed25519.pub
-```
-
-将公钥添加到Gitee：https://gitee.com/profile/sshkeys
-
-### 仓库可见性
-
-默认创建**私有仓库**。要创建公共仓库，修改 `config.yaml`：
-
-```yaml
-repository:
-  private: false
-```
-
-### 分支名称
-
-脚本会自动检测当前分支并推送。如果本地使用 `main` 分支而不是 `master`，不需要额外配置。
-
-### 组织仓库配置
-
-支持在Gitee组织下创建仓库：
-
-**创建组织仓库**：
-
-```env
-# .env 文件
-GITEE_ORGANIZATION=your_organization_name
-```
-
-**创建个人仓库**：
-
-```env
-# .env 文件
-GITEE_ORGANIZATION=
-# 或者完全不设置这个变量
-```
-
-**注意事项**：
-
-- 确保你有该组织的仓库创建权限
-- 已存在的仓库无论在组织还是个人账户下都能正常同步
-- 新创建的仓库会根据 `GITEE_ORGANIZATION` 设置决定归属
-
-## 🐛 故障排除
-
-### 问题1: Token验证失败
-
-**错误**: `Token验证失败: 401 Unauthorized`
-
-**解决方案**:
-1. 检查 `.env` 文件中的 `GITEE_ACCESS_TOKEN` 是否正确
-2. 确认token未过期
-3. 检查token权限是否包含 `projects`
-
-### 问题2: 推送失败 - SSH密钥
-
-**错误**: `Permission denied (publickey)`
-
-**解决方案**:
-1. 确认已添加SSH公钥到Gitee账户
-2. 测试SSH连接：`ssh -T git@gitee.com`
-3. 检查SSH代理是否运行
-
-### 问题3: 仓库已存在但无法访问
-
-**错误**: `API错误 (403): Forbidden`
-
-**解决方案**:
-1. 检查仓库是否属于您的账户
-2. 如果仓库在组织下，确保有足够权限
-3. 检查 `GITEE_USERNAME` 是否正确
-
-### 问题4: 未提交的变更提交失败
-
-**错误**: `提交失败: nothing to commit`
-
-**解决方案**:
-1. 检查是否有 `.gitignore` 忽略了所有变更
-2. 确认文件确实有修改
-3. 检查Git配置是否正确
-
-## 📦 项目结构
-
-```
-repo_sync/
-├── sync_to_gitee.py      # 主同步脚本
-├── remove_gitee_remote.py# 移除Gitee远程关联脚本
-├── gitee_api.py          # Gitee API客户端封装
-├── git_operations.py     # Git操作辅助函数
-├── init_git_repos.py     # Git仓库初始化脚本
-├── config.yaml           # 配置文件
-├── .env.example          # 环境变量模板
-├── .env                  # 环境变量（需自行创建）
-├── directories.txt       # 目录列表示例
-├── pyproject.toml        # UV项目配置
-├── .gitignore           # Git忽略规则
-└── README.md            # 本文档
-```
-
-## 🔧 依赖说明
-
-- **requests**: HTTP请求库，用于调用Gitee API
-- **PyYAML**: YAML解析库，用于读取配置文件
-- **python-dotenv**: 环境变量管理
-- **rich**: 终端美化输出
 
 ## 📄 许可证
 
+MIT LicenseXT`：源空间标识。
+* `--source-type TEXT`：源空间类型，`org`（组织）或 `user`（用户）。
+* `-d, --target TEXT`：目标空间标识。
+* `--target-type TEXT`：目标空间类型，`org`（组织）或 `user`（用户）。
+* `-i, --include TEXT`：只迁移的仓库 path 列表，逗号分隔。
+* `-e, --exclude TEXT`：排除迁移的仓库 path 列表，逗号分隔。
+* `--skip-existing` / `--no-skip-existing`：目标库已存在时，是否跳过同步。
+
+#### ⚠️ `repo-cli gitee delete` - 批量物理仓库删除 (高危)
+批量物理删除指定空间名下的仓库。
+
+```bash
+repo-cli gitee delete [OPTIONS]
+```
+* `-c, --config PATH`：项目配置文件（默认：`config.yaml`）。
+* `--env-file PATH`：环境变量文件路径（默认：`.env`）。
+* `--dry-run`：空运行模式，仅模拟删除并不发起 DELETE API 请求。
+* `-o, --owner TEXT`：空间标识（用户名或组织名）。
+* `--owner-type TEXT`：所有者空间类型，`org`（组织）或 `user`（用户）。
+* `-f, --force` / `--no-force`：强制删除，不核对空间名密码锁。
+* `-i, --include TEXT`：只删除的仓库 path 列表，逗号分隔。
+* `-e, --exclude TEXT`：排除删除的仓库 path 列表，逗号分隔。
+
+---
+
+## 🏗️ 项目结构
+
+```
+repo-cli/
+├── src/repo_cli/
+│   ├── __init__.py          # 包元数据
+│   ├── utils.py             # 共享路径与文件收集工具
+│   ├── cli/
+│   │   ├── app.py           # CLI 主入口（ Typer 注册路由）
+│   │   ├── init_cmd.py      # init 本地初始化子命令
+│   │   ├── remote_cmd.py    # remote 本地清除子命令
+│   │   ├── sync_cmd.py      # gitee sync 备份同步子命令
+│   │   ├── migrate_cmd.py   # gitee migrate 跨空间迁移子命令
+│   │   └── delete_cmd.py    # gitee delete 物理删除子命令
+│   └── core/
+│       ├── platform.py      # 平台抽象基类与工厂 (PlatformClient)
+│       ├── gitee.py         # GiteeAPIClient 具体实现
+│       ├── git.py           # Git 通用操作与远程识别
+│       └── config.py        # 全局与备份配置深合并管理
+├── config.yaml              # 备份参数默认配置文件
+├── .env.example             # 环境变量凭证模版
+├── pyproject.toml           # Hatch 构建描述文件
+└── README.md
+```
+
+## 📄 License
+
 MIT License
-
-## 🤝 贡献
-
-欢迎提交Issue和Pull Request！
-
-## 📞 支持
-
-如有问题，请提交Issue或查看Gitee API文档：
-- Gitee API文档: https://gitee.com/api/v5/swagger
-- Gitee帮助中心: https://gitee.com/help
-
-## 🎉 致谢
-
-感谢Gitee提供优秀的代码托管平台和开放API！

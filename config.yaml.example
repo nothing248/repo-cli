@@ -1,0 +1,40 @@
+# repo-cli 配置文件
+
+# 备份同步命令配置块 (gitee sync)
+sync:
+  username: "your_gitee_username"
+  organization: "your_gitee_organization"  # 可选，留空则默认备份同步到个人空间
+  auto_create_repo: true                   # 如果 Gitee 仓库不存在，是否自动创建
+  repo_description: "自动同步的仓库"       # 自动创建时的仓库描述
+  name_suffix: "-web"                      # 创建时的仓库名后缀，留空不加
+  commit_message: "backup:备份代码"          # 本地自动提交时的 Commit 信息
+  local_remote_name: "self"                # 本地 Git 关联的远程分支名
+  private: true                            # 自动创建时是否设为私有仓库
+
+# 批量镜像迁移命令配置块 (gitee migrate)
+migrate:
+  source: "your_source_org_or_user"         # 源空间标识
+  source_type: "org"                        # 默认源空间类型: org (组织) 或 user (用户)
+  target: "your_target_org_or_user"         # 目标空间标识
+  target_type: "org"                        # 默认目标空间类型: org (组织) 或 user (用户)
+  skip_existing: true                       # 目标库存在时是否默认跳过代码同步
+
+# 批量安全删除命令配置块 (gitee delete)
+delete:
+  owner: "your_target_owner"                # 空间所有者标识 (Username/Org Path)
+  owner_type: "org"                         # 默认所有者空间类型: org (组织) 或 user (用户)
+  force: false                              # 是否跳过密码锁强制删除
+
+# 本地批量初始化命令配置块 (init)
+init:
+  exclude:
+    - ".venv"
+    - "venv"
+    - "node_modules"
+    - "__pycache__"
+    - ".git"
+    - ".idea"
+    - ".vscode"
+    - "build"
+    - "dist"
+    - ".egg-info"
