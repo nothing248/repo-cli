@@ -49,6 +49,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
             "dist",
             ".egg-info",
         ],
+        "max_depth": 2,
     },
 }
 

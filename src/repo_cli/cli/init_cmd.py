@@ -79,6 +79,24 @@ def process_directory(
 
     console.print("=" * 80)
 
+    if max_depth == 0:
+        if is_git_repository(root_path):
+            console.print("[blue]ℹ 已是Git仓库[/blue]")
+            existing_repos.append(root_path)
+        else:
+            console.print("[yellow]→ 不是Git仓库，开始初始化...[/yellow]")
+            if dry_run:
+                console.print("  [dim]⤷ [DRY RUN] 跳过实际 git init[/dim]")
+                new_repos.append(root_path)
+            else:
+                if init_git_repository(root_path):
+                    console.print("  [green]✓ 初始化成功[/green]")
+                    new_repos.append(root_path)
+                else:
+                    console.print("  [red]✗ 初始化失败[/red]")
+                    failed_repos.append(root_path)
+        return existing_repos, new_repos, failed_repos, excluded_dirs
+
     def process_level(
         current_path: Path, depth: int, indent: str = ""
     ) -> None:
@@ -239,6 +257,12 @@ def init(
         help="配置文件路径",
         resolve_path=True,
     ),
+    max_depth: int | None = typer.Option(
+        None,
+        "--max-depth",
+        "-d",
+        help="最大递归深度（0=当前目录，1=直接子目录，2=二级子目录，以此类推）",
+    ),
     dry_run: bool = typer.Option(
         False,
         "--dry-run",
@@ -281,12 +305,16 @@ def init(
     if not no_default_exclude:
         exclude_dirs.update(DEFAULT_EXCLUDE_DIRS)
 
+    # 加载最大递归深度并合并优先链
+    config_max_depth = config.get("init", {}).get("max_depth", 2)
+    final_max_depth = max_depth if max_depth is not None else config_max_depth
+
     if dry_run:
         console.print("[yellow]空运行模式 (DRY RUN) - 不会实际修改磁盘文件[/yellow]\n")
 
     # 处理目录
     existing_repos, new_repos, failed_repos, excluded_dirs = (
-        process_directory(target_path, exclude_dirs, max_depth=2, dry_run=dry_run)
+        process_directory(target_path, exclude_dirs, max_depth=final_max_depth, dry_run=dry_run)
     )
 
     # 打印摘要

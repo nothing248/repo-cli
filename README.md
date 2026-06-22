@@ -82,8 +82,9 @@ delete:
   owner_type: "org"
   force: false
 
-# 本地扫描初始化排除目录 (init)
+# 本地扫描初始化配置 (init)
 init:
+  max_depth: 2
   exclude:
     - ".venv"
     - "node_modules"
@@ -106,8 +107,9 @@ repo-cli init [OPTIONS] [DIRECTORY]
 * `[DIRECTORY]`：要扫描的目标目录（不填默认当前工作目录）。
 * `-c, --config PATH`：指定使用的配置文件以读取排除目录（默认：`config.yaml`）。
 * `-e, --exclude TEXT`：手动添加排除的目录名称（支持传入多个）。
-* `--no-default-exclude`：不使用默认排除目录。
-* `--show-default-exclude`：显示默认排除目录列表并退出。
+* `--no-default-exclude`：不使用内置的默认排除目录（如 `.venv`, `node_modules` 等）。
+* `--show-default-exclude`：打印内置默认排除列表。
+* `-d, --max-depth INTEGER`：最大递归深度（0=当前目录自身，1=直接子目录，2=二级子目录，以此类推）[默认：`2`]。
 * `--dry-run`：空运行模式，仅展示将要执行初始化的目录。
 
 #### 🧹 `repo-cli remote rm` - 批量清理远程关联

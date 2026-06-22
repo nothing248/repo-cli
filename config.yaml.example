@@ -27,6 +27,7 @@ delete:
 
 # 本地批量初始化命令配置块 (init)
 init:
+  max_depth: 2
   exclude:
     - ".venv"
     - "venv"
